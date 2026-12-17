@@ -52,7 +52,7 @@ const renderHome = async (keys) => {
 };
 
 const loadTarget = async () => {
-    fireEvent.change(screen.getByPlaceholderText(/paste an image URL/i), {
+    fireEvent.change(screen.getByLabelText("Image URL"), {
         target: { value: "https://example.com/x.png" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Load" }));
@@ -72,7 +72,7 @@ describe("Home emote palettes", () => {
 
         await loadTarget();
         await screen.findByText("2 / 2 tiles");
-        expect(screen.queryByRole("group", { name: "Emotes" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("group", { name: "Use emotes from" })).not.toBeInTheDocument();
 
         fireEvent.click(screen.getByRole("button", { name: "Create Mosaic" }));
         expect(processMock).toHaveBeenCalledWith(fakeBitmap, "grid", expect.any(Object), new Set(), "doki");
@@ -83,7 +83,7 @@ describe("Home emote palettes", () => {
         expect(screen.getByText(/Turn any image/)).toHaveTextContent(TODAY_COPY);
 
         await loadTarget();
-        await screen.findByRole("group", { name: "Emotes" });
+        await screen.findByRole("group", { name: "Use emotes from" });
         expect(screen.getByRole("button", { name: "Doki" })).toHaveAttribute("aria-pressed", "true");
         expect(screen.getByText("2 / 2 tiles")).toBeInTheDocument();
 
@@ -99,7 +99,7 @@ describe("Home emote palettes", () => {
     it("keeps tile filter exclusions across palette switches", async () => {
         await renderHome([...DOKI_KEYS, ...MINT_KEYS]);
         await loadTarget();
-        await screen.findByRole("group", { name: "Emotes" });
+        await screen.findByRole("group", { name: "Use emotes from" });
 
         fireEvent.click(screen.getByRole("button", { name: /Tile filter/i }));
         fireEvent.click(screen.getByRole("button", { name: "aaa" }));
@@ -118,6 +118,20 @@ describe("Home emote palettes", () => {
             new Set(["dokimotes/aaa.png"]),
             "both",
         );
+    });
+
+    it("carries the options over to the next image", async () => {
+        await renderHome(DOKI_KEYS);
+        await loadTarget();
+        fireEvent.change(screen.getByLabelText("Algorithm"), { target: { value: "hex" } });
+        fireEvent.change(screen.getByLabelText("Hexagons across"), { target: { value: "80" } });
+
+        fireEvent.click(screen.getByRole("button", { name: "Use a different image" }));
+        expect(screen.queryByText("Mosaic options")).not.toBeInTheDocument();
+
+        await loadTarget();
+        expect(screen.getByLabelText("Algorithm")).toHaveValue("hex");
+        expect(screen.getByLabelText("Hexagons across")).toHaveValue("80");
     });
 
     it("names both streamers for a remembered Both choice", async () => {

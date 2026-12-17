@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Stack from "@mui/material/Stack";
+import Page, { Loading } from "../components/Page";
+import TextInput from "../components/TextInput";
 import TurnstileWidget from "../components/TurnstileWidget";
 import UnsavedChangesGuard from "../components/UnsavedChangesGuard";
 import { fetchPublicConfig, submitSuggestion } from "../utils/contentApi";
 import { LOG_ERROR } from "../utils/debug";
-import "./Feedback.css";
+
+const BACK = { to: "/", label: "Back to Home" };
 
 export default function Feedback() {
     const [cfg, setCfg] = useState(null);
@@ -68,107 +75,81 @@ export default function Feedback() {
 
     if (cfgError) {
         return (
-            <div className="feedback-page">
-                <Link to="/" className="feedback-back">
-                    <span className="back-arrow">←</span> Back to Home
-                </Link>
-                <div className="feedback-card glass-panel">
-                    <div className="status-box error">Failed to load feedback config: {cfgError}</div>
-                </div>
-            </div>
+            <Page back={BACK}>
+                <Alert severity="error">Failed to load feedback config: {cfgError}</Alert>
+            </Page>
         );
     }
 
-    if (!cfg) {
-        return (
-            <div className="feedback-page">
-                <div className="feedback-loading">Loading feedback form…</div>
-            </div>
-        );
-    }
+    if (!cfg) return <Loading>Loading feedback form…</Loading>;
 
     if (success) {
         return (
-            <div className="feedback-page">
-                <Link to="/" className="feedback-back">
-                    <span className="back-arrow">←</span> Back to Home
-                </Link>
-                <div className="feedback-card glass-panel">
-                    <h1 className="feedback-title">Thanks!</h1>
-                    <p className="feedback-subtitle">
+            <Page
+                title="Thanks!"
+                description={
+                    <>
                         Your feedback has been received. Reference ID: <code>{success.id}</code>
-                    </p>
-                    <div className="feedback-actions">
-                        <Link to="/" className="primary-btn" style={{ textDecoration: "none" }}>
-                            Back to Home
-                        </Link>
-                    </div>
-                </div>
-            </div>
+                    </>
+                }
+            >
+                <Button component={Link} to={BACK.to} variant="contained">
+                    {BACK.label}
+                </Button>
+            </Page>
         );
     }
 
     return (
-        <div className="feedback-page">
+        <Page
+            back={BACK}
+            title="Feedback"
+            description="Have a suggestion to improve Dokimosaic: an algorithm idea, a bug, anything? Send it here."
+        >
             <UnsavedChangesGuard when={isDirty} />
-            <Link to="/" className="feedback-back">
-                <span className="back-arrow">←</span> Back to Home
-            </Link>
-            <div className="feedback-card glass-panel">
-                <h1 className="feedback-title">Feedback</h1>
-                <p className="feedback-subtitle">
-                    Have a suggestion to improve Dokimosaic: an algorithm idea, a bug, anything? Send it here.
-                </p>
+            <Stack component="form" spacing={3} onSubmit={handleSubmit}>
+                <TextInput
+                    id="feedback-subject"
+                    label="Subject (optional)"
+                    value={subject}
+                    onChange={(e) => setSubject(e.target.value)}
+                    inputProps={{ maxLength: 200 }}
+                />
 
-                <form className="feedback-form" onSubmit={handleSubmit}>
-                    <div className="feedback-field">
-                        <label className="feedback-field-label" htmlFor="feedback-subject">
-                            Subject <span className="feedback-field-hint">(optional)</span>
-                        </label>
-                        <input
-                            id="feedback-subject"
-                            className="feedback-input"
-                            type="text"
-                            value={subject}
-                            onChange={(e) => setSubject(e.target.value)}
-                            maxLength={200}
-                        />
-                    </div>
+                <TextInput
+                    id="feedback-message"
+                    label="Message"
+                    required
+                    multiline
+                    minRows={5}
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    inputProps={{ maxLength: 5000 }}
+                />
 
-                    <div className="feedback-field">
-                        <label className="feedback-field-label" htmlFor="feedback-message">
-                            Message <span className="feedback-field-required">*</span>
-                        </label>
-                        <textarea
-                            id="feedback-message"
-                            className="feedback-textarea"
-                            value={message}
-                            onChange={(e) => setMessage(e.target.value)}
-                            required
-                            maxLength={5000}
-                        />
-                    </div>
+                {cfg.turnstile_enabled !== false && (
+                    <TurnstileWidget
+                        siteKey={cfg.turnstile_site_key}
+                        onToken={setTurnstileToken}
+                        resetRef={turnstileResetRef}
+                    />
+                )}
 
-                    {cfg.turnstile_enabled !== false && (
-                        <div className="feedback-turnstile-block">
-                            <span className="feedback-field-hint">Human verification:</span>
-                            <TurnstileWidget
-                                siteKey={cfg.turnstile_site_key}
-                                onToken={setTurnstileToken}
-                                resetRef={turnstileResetRef}
-                            />
-                        </div>
-                    )}
+                {error && <Alert severity="error">{error}</Alert>}
 
-                    {error && <div className="status-box error">{error}</div>}
-
-                    <div className="feedback-actions">
-                        <button type="submit" className="primary-btn" disabled={!canSubmit}>
-                            {busy === "submitting" ? "Submitting…" : "Submit Feedback"}
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
+                <Box>
+                    <Button
+                        type="submit"
+                        variant="contained"
+                        size="large"
+                        loading={busy === "submitting"}
+                        loadingPosition="start"
+                        disabled={!canSubmit}
+                    >
+                        {busy === "submitting" ? "Submitting…" : "Submit Feedback"}
+                    </Button>
+                </Box>
+            </Stack>
+        </Page>
     );
 }

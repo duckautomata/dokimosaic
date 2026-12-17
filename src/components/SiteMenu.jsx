@@ -1,201 +1,120 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
-import "./SiteMenu.css";
+import { Suspense, lazy, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import IconButton from "@mui/material/IconButton";
+import Check from "@mui/icons-material/Check";
+import GridViewOutlined from "@mui/icons-material/GridViewOutlined";
+import NorthEast from "@mui/icons-material/NorthEast";
 
-// Shared by every duck-automata.com site, so keep this file and SiteMenu.css
-// identical in each repo. Each site's App.jsx passes in its own sites.
+const HeaderMenu = lazy(() => import("./HeaderMenu"));
 
-const GridIcon = () => (
-    <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-        focusable="false"
-    >
-        <rect x="3" y="3" width="7" height="7" rx="1" />
-        <rect x="14" y="3" width="7" height="7" rx="1" />
-        <rect x="14" y="14" width="7" height="7" rx="1" />
-        <rect x="3" y="14" width="7" height="7" rx="1" />
-    </svg>
-);
-
-const CheckIcon = () => (
-    <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-        focusable="false"
-    >
-        <path d="M20 6 9 17l-5-5" />
-    </svg>
-);
-
-const ArrowUpRightIcon = () => (
-    <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-        focusable="false"
-    >
-        <path d="M7 7h10v10" />
-        <path d="M7 17 17 7" />
-    </svg>
-);
+const BUTTON_ID = "site-menu-button";
+const MENU_ID = "site-menu";
 
 /**
  * The site title and a grid button, which both open a menu of the owner's sites.
- *
- * - `title`: the site's title, shown in the header.
- * - `sites`: rows in a fixed order, each `{ id, title, subtitle, href, iconSrc, iconSrcSet, current }`.
- *   The `current` row goes to this site's homepage; the others are full-page links. Empty for none.
- * - `hubUrl`: where "All my sites" goes.
+ * @param {object} props
+ * @param {string} props.title - The site's title, shown in the header.
+ * @param {{ id: string, title: string, subtitle: string, href: string, iconSrc: string, iconSrcSet: string, current: boolean }[]} [props.sites] -
+ *   Rows in a fixed order. The `current` row goes to this site's homepage; the others are full-page links.
+ * @param {string} props.hubUrl - Where "All my sites" goes.
  */
 export default function SiteMenu({ title, sites = [], hubUrl }) {
-    const [isOpen, setIsOpen] = useState(false);
-    const menuRef = useRef(null);
-    const gridButtonRef = useRef(null);
-    const panelId = useId();
-    const { pathname } = useLocation();
+    const gridButton = useRef(null);
+    const [anchorEl, setAnchorEl] = useState(null);
+    const open = Boolean(anchorEl);
 
-    // Close when the route changes, e.g. with the browser's back button.
-    const [openPathname, setOpenPathname] = useState(pathname);
-    if (openPathname !== pathname) {
-        setOpenPathname(pathname);
-        setIsOpen(false);
-    }
-
-    useEffect(() => {
-        if (!isOpen) return undefined;
-
-        const handleClickOutside = (event) => {
-            if (menuRef.current && !menuRef.current.contains(event.target)) {
-                setIsOpen(false);
-            }
-        };
-        const handleKeyDown = (event) => {
-            if (event.key === "Escape") {
-                // Take focus back from inside the menu, or from nowhere (Safari doesn't focus
-                // clicked buttons), but leave it alone on the rest of the page.
-                const active = document.activeElement;
-                const returnFocus = !active || active === document.body || menuRef.current?.contains(active);
-                setIsOpen(false);
-                if (returnFocus) gridButtonRef.current?.focus();
-            }
-        };
-
-        document.addEventListener("mousedown", handleClickOutside);
-        document.addEventListener("touchstart", handleClickOutside);
-        document.addEventListener("keydown", handleKeyDown);
-        return () => {
-            document.removeEventListener("mousedown", handleClickOutside);
-            document.removeEventListener("touchstart", handleClickOutside);
-            document.removeEventListener("keydown", handleKeyDown);
-        };
-    }, [isOpen]);
-
-    const toggle = () => setIsOpen((open) => !open);
-    const close = () => setIsOpen(false);
-
-    // Close when focus moves on to the rest of the page, e.g. tabbing past the last row.
-    // Focus moving to nothing (no relatedTarget) is left to the outside-click handler.
-    const handleBlur = (event) => {
-        if (event.relatedTarget && !menuRef.current?.contains(event.relatedTarget)) {
-            setIsOpen(false);
-        }
-    };
-
-    // Both buttons control the same panel. aria-controls is only set while the panel exists.
+    // Both the grid button and the title open the same menu, lined up under the grid button either way.
+    // aria-expanded stays present while closed so either trigger reads as a collapsed control.
     const triggerProps = {
-        type: "button",
-        onClick: toggle,
-        "aria-expanded": isOpen,
-        "aria-controls": isOpen ? panelId : undefined,
+        "aria-haspopup": "true",
+        "aria-controls": open ? MENU_ID : undefined,
+        "aria-expanded": open,
+        onClick: () => setAnchorEl(gridButton.current),
     };
+
+    const items = [
+        ...sites.map((site, index) => ({
+            key: site.id,
+            // The current site's row goes home without reloading; the others are separate apps.
+            ...(site.current ? { component: Link, to: "/" } : { component: "a", href: site.href }),
+            selected: site.current,
+            "aria-current": site.current ? "true" : undefined,
+            divider: index === sites.length - 1,
+            icon: (
+                <Box
+                    component="img"
+                    src={site.iconSrc}
+                    srcSet={site.iconSrcSet}
+                    alt=""
+                    sx={{ width: 24, height: 24, borderRadius: 0.5, objectFit: "cover" }}
+                />
+            ),
+            primary: site.title,
+            secondary: site.subtitle,
+            end: site.current && <Check fontSize="small" sx={{ ml: 2, color: "primary.main" }} />,
+        })),
+        {
+            key: "hub",
+            component: "a",
+            href: hubUrl,
+            icon: <GridViewOutlined fontSize="small" />,
+            primary: "All my sites",
+            end: <NorthEast fontSize="small" sx={{ ml: 2, color: "text.secondary" }} />,
+        },
+    ];
 
     return (
-        <div className="site-menu" ref={menuRef} onBlur={handleBlur}>
-            <button
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, minWidth: 0 }}>
+            <IconButton
                 {...triggerProps}
-                ref={gridButtonRef}
-                className="site-menu-grid"
+                ref={gridButton}
+                id={BUTTON_ID}
                 aria-label="Site menu"
                 title="My sites"
+                size="small"
+                sx={{
+                    width: 34,
+                    height: 34,
+                    flexShrink: 0,
+                    border: 1,
+                    borderColor: open ? "primary.main" : "divider",
+                    borderRadius: 1,
+                    color: open ? "primary.main" : "text.secondary",
+                    bgcolor: open ? "primary.soft" : "transparent",
+                }}
             >
-                <GridIcon />
-            </button>
-            {/* nav-brand is styled by each site's App.css, so the title looks the same as before it opened a menu. */}
-            <button {...triggerProps} className="nav-brand site-menu-title">
+                <GridViewOutlined sx={{ fontSize: 18 }} />
+            </IconButton>
+            <Button
+                {...triggerProps}
+                disableRipple
+                sx={{
+                    // The site's name, not a button that looks like one. Hidden on phones, where the page
+                    // links need the row.
+                    display: { xs: "none", sm: "inline-flex" },
+                    p: 0,
+                    minWidth: 0,
+                    fontSize: "1.5rem",
+                    fontWeight: 800,
+                    lineHeight: 1.2,
+                    color: "primary.light",
+                    whiteSpace: "nowrap",
+                    "&:hover": { bgcolor: "transparent", color: "primary.hover" },
+                }}
+            >
                 {title}
-            </button>
-            {isOpen && (
-                <nav id={panelId} className="site-menu-panel" aria-label="Sites">
-                    <ul className="site-menu-list">
-                        {sites.map((site) => {
-                            const content = (
-                                <>
-                                    <img
-                                        className="site-menu-icon"
-                                        src={site.iconSrc}
-                                        srcSet={site.iconSrcSet}
-                                        width="24"
-                                        height="24"
-                                        alt=""
-                                    />
-                                    {/* The space keeps the title and subtitle apart in the link's accessible name. */}
-                                    <span className="site-menu-text">
-                                        <span className="site-menu-item-title">{site.title}</span>{" "}
-                                        <span className="site-menu-item-subtitle">{site.subtitle}</span>
-                                    </span>
-                                    {site.current && (
-                                        <span className="site-menu-end site-menu-check">
-                                            <CheckIcon />
-                                        </span>
-                                    )}
-                                </>
-                            );
-                            return (
-                                <li key={site.id} className="site-menu-site">
-                                    {/* The current site's row goes home without reloading; the others are separate apps. */}
-                                    {site.current ? (
-                                        <Link to="/" onClick={close} className="site-menu-item" aria-current="true">
-                                            {content}
-                                        </Link>
-                                    ) : (
-                                        <a href={site.href} onClick={close} className="site-menu-item">
-                                            {content}
-                                        </a>
-                                    )}
-                                </li>
-                            );
-                        })}
-                        <li className="site-menu-hub">
-                            <a href={hubUrl} onClick={close} className="site-menu-item">
-                                <span className="site-menu-icon site-menu-hub-icon">
-                                    <GridIcon />
-                                </span>
-                                <span className="site-menu-text">
-                                    <span className="site-menu-item-title">All my sites</span>
-                                </span>
-                                <span className="site-menu-end site-menu-arrow">
-                                    <ArrowUpRightIcon />
-                                </span>
-                            </a>
-                        </li>
-                    </ul>
-                </nav>
-            )}
-        </div>
+            </Button>
+            <Suspense fallback={null}>
+                <HeaderMenu
+                    id={MENU_ID}
+                    labelledBy={BUTTON_ID}
+                    anchorEl={anchorEl}
+                    onClose={() => setAnchorEl(null)}
+                    items={items}
+                />
+            </Suspense>
+        </Box>
     );
 }

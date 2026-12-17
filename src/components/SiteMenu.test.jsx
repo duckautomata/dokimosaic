@@ -1,6 +1,6 @@
-import { act, render, screen, fireEvent, within } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { describe, it, expect } from "vitest";
-import { Link, MemoryRouter, useLocation } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import SiteMenu from "./SiteMenu";
 
 const sites = [
@@ -31,14 +31,22 @@ const renderMenu = ({ route = "/", menuSites = sites } = {}) =>
     render(
         <MemoryRouter initialEntries={[route]}>
             <SiteMenu title="Dokimotes" sites={menuSites} hubUrl={hubUrl} />
-            <Link to="/view/other">Elsewhere</Link>
             <CurrentPath />
         </MemoryRouter>,
     );
 
-const gridButton = () => screen.getByRole("button", { name: "Site menu" });
-const titleButton = () => screen.getByRole("button", { name: "Dokimotes" });
-const queryPanel = () => screen.queryByRole("navigation", { name: "Sites" });
+// `hidden` because an open menu hides the rest of the page from assistive technology.
+const gridButton = () => screen.getByRole("button", { name: "Site menu", hidden: true });
+const titleButton = () => screen.getByRole("button", { name: "Dokimotes", hidden: true });
+
+/** Opens the menu the way a visitor would, leaving focus on the button that was used. */
+const open = async (trigger = gridButton) => {
+    trigger().focus();
+    fireEvent.click(trigger());
+    return screen.findByRole("menu");
+};
+
+const expectClosed = () => waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
 
 describe("SiteMenu", () => {
     it("starts closed with both triggers collapsed", () => {
@@ -48,109 +56,58 @@ describe("SiteMenu", () => {
         expect(titleButton()).toHaveAttribute("aria-expanded", "false");
         expect(gridButton()).toHaveAttribute("title", "My sites");
         expect(gridButton()).not.toHaveAttribute("aria-controls");
-        expect(queryPanel()).not.toBeInTheDocument();
+        expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     });
 
     it.each([
         ["grid button", gridButton],
         ["title", titleButton],
-    ])("opens from the %s, and both triggers point at the panel", (_, trigger) => {
+    ])("opens from the %s, and both triggers point at the menu", async (_, trigger) => {
         renderMenu();
 
-        fireEvent.click(trigger());
+        const menu = await open(trigger);
 
-        const panel = queryPanel();
-        expect(panel).toBeInTheDocument();
+        expect(menu).toHaveAccessibleName("Site menu");
         for (const button of [gridButton(), titleButton()]) {
             expect(button).toHaveAttribute("aria-expanded", "true");
-            expect(button).toHaveAttribute("aria-controls", panel.id);
+            expect(document.getElementById(button.getAttribute("aria-controls"))).toContainElement(menu);
         }
     });
 
-    it("closes when either trigger is clicked again", () => {
+    it.each([
+        ["grid button", gridButton],
+        ["title", titleButton],
+    ])("closes on Escape and returns focus to the %s that opened it", async (_, trigger) => {
         renderMenu();
-
-        fireEvent.click(gridButton());
-        fireEvent.click(titleButton());
-
-        expect(queryPanel()).not.toBeInTheDocument();
-        expect(gridButton()).toHaveAttribute("aria-expanded", "false");
-    });
-
-    it("closes on Escape and moves focus to the grid button", () => {
-        renderMenu();
-        fireEvent.click(titleButton());
-        screen.getByRole("link", { name: /Mintomotes/ }).focus();
+        await open(trigger);
 
         fireEvent.keyDown(document.activeElement, { key: "Escape" });
 
-        expect(queryPanel()).not.toBeInTheDocument();
-        expect(gridButton()).toHaveFocus();
+        await expectClosed();
+        expect(trigger()).toHaveFocus();
+        expect(gridButton()).toHaveAttribute("aria-expanded", "false");
     });
 
-    it("closes on Escape but leaves focus alone when it's outside the menu", () => {
+    it("closes when clicking outside", async () => {
         renderMenu();
-        const elsewhere = screen.getByRole("link", { name: "Elsewhere" });
-        elsewhere.focus();
-        fireEvent.click(gridButton());
+        await open();
 
-        fireEvent.keyDown(elsewhere, { key: "Escape" });
+        fireEvent.click(document.querySelector(".MuiBackdrop-root"));
 
-        expect(queryPanel()).not.toBeInTheDocument();
-        expect(elsewhere).toHaveFocus();
+        await expectClosed();
     });
 
-    it("stays open while focus moves within the menu, and closes when it leaves", () => {
+    it("lists the sites in the given order, marking the current one", async () => {
         renderMenu();
-        fireEvent.click(gridButton());
 
-        // Moving focus fires focusout, so it needs act() for React to apply the state update.
-        act(() => gridButton().focus());
-        act(() => titleButton().focus());
-        act(() => screen.getByRole("link", { name: "All my sites" }).focus());
-        expect(queryPanel()).toBeInTheDocument();
-
-        act(() => screen.getByRole("link", { name: "Elsewhere" }).focus());
-        expect(queryPanel()).not.toBeInTheDocument();
-    });
-
-    it("closes when clicking or tapping outside, but not inside", () => {
-        renderMenu();
-        fireEvent.click(gridButton());
-
-        fireEvent.mouseDown(screen.getByRole("link", { name: /Mintomotes/ }));
-        expect(queryPanel()).toBeInTheDocument();
-
-        fireEvent.mouseDown(document.body);
-        expect(queryPanel()).not.toBeInTheDocument();
-
-        fireEvent.click(gridButton());
-        fireEvent.touchStart(document.body);
-        expect(queryPanel()).not.toBeInTheDocument();
-    });
-
-    it("closes when the route changes", () => {
-        renderMenu();
-        fireEvent.click(gridButton());
-
-        fireEvent.click(screen.getByRole("link", { name: "Elsewhere" }));
-
-        expect(screen.getByTestId("path")).toHaveTextContent("/view/other");
-        expect(queryPanel()).not.toBeInTheDocument();
-    });
-
-    it("lists the sites in the given order, marking the current one", () => {
-        renderMenu();
-        fireEvent.click(gridButton());
-
-        const links = within(queryPanel()).getAllByRole("link");
-        expect(links.map((link) => link.textContent)).toEqual([
-            "Dokimotes Dokibird",
-            "Mintomotes Mint Fantome",
+        const items = within(await open()).getAllByRole("menuitem");
+        expect(items.map((item) => item.textContent)).toEqual([
+            "DokimotesDokibird",
+            "MintomotesMint Fantome",
             "All my sites",
         ]);
 
-        const [current, other] = links;
+        const [current, other] = items;
         expect(current).toHaveAttribute("aria-current", "true");
         expect(other).not.toHaveAttribute("aria-current");
 
@@ -163,43 +120,36 @@ describe("SiteMenu", () => {
         expect(icon).toHaveAttribute("alt", "");
     });
 
-    it("goes to this site's homepage from the current site's row and closes", () => {
-        renderMenu({ route: "/view/abc" });
-        fireEvent.click(gridButton());
+    it.each(["/view/abc", "/"])(
+        "goes to this site's homepage from the current site's row and closes (on %s)",
+        async (route) => {
+            renderMenu({ route });
+            await open();
 
-        const current = screen.getByRole("link", { name: "Dokimotes Dokibird" });
-        expect(current).toHaveAttribute("href", "/");
-        fireEvent.click(current);
+            const current = screen.getByRole("menuitem", { name: /Dokimotes/ });
+            expect(current).toHaveAttribute("href", "/");
+            fireEvent.click(current);
 
-        expect(screen.getByTestId("path")).toHaveTextContent(/^\/$/);
-        expect(queryPanel()).not.toBeInTheDocument();
-    });
+            await expectClosed();
+            expect(screen.getByTestId("path")).toHaveTextContent(/^\/$/);
+        },
+    );
 
-    it("closes after choosing the current site's row while already on the homepage", () => {
+    it("links to the other sites and the hub with plain links", async () => {
         renderMenu();
-        fireEvent.click(gridButton());
+        await open();
 
-        fireEvent.click(screen.getByRole("link", { name: "Dokimotes Dokibird" }));
-
-        expect(queryPanel()).not.toBeInTheDocument();
+        expect(screen.getByRole("menuitem", { name: /Mintomotes/ })).toHaveAttribute("href", "/mintomotes/");
+        expect(screen.getByRole("menuitem", { name: "All my sites" })).toHaveAttribute("href", hubUrl);
     });
 
-    it("links to the other sites and the hub with plain links", () => {
-        renderMenu();
-        fireEvent.click(gridButton());
-
-        expect(screen.getByRole("link", { name: "Mintomotes Mint Fantome" })).toHaveAttribute("href", "/mintomotes/");
-        expect(screen.getByRole("link", { name: "All my sites" })).toHaveAttribute("href", hubUrl);
-    });
-
-    it("only shows All my sites when there are no sites", () => {
+    it("only shows All my sites when there are no sites", async () => {
         renderMenu({ menuSites: [] });
-        fireEvent.click(titleButton());
+        const menu = await open(titleButton);
 
-        const panel = queryPanel();
-        expect(within(panel).getAllByRole("listitem")).toHaveLength(1);
-        expect(within(panel).getByRole("link")).toHaveAccessibleName("All my sites");
-        expect(within(panel).getByRole("link")).toHaveAttribute("href", hubUrl);
-        expect(panel.querySelector("img")).toBeNull();
+        const item = within(menu).getByRole("menuitem");
+        expect(item).toHaveAccessibleName("All my sites");
+        expect(item).toHaveAttribute("href", hubUrl);
+        expect(menu.querySelector("img")).toBeNull();
     });
 });

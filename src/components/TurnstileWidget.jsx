@@ -1,4 +1,6 @@
 import { useEffect, useRef } from "react";
+import Box from "@mui/material/Box";
+import Typography from "@mui/material/Typography";
 import { isMockMode } from "../config";
 import { LOG_ERROR } from "../utils/debug";
 
@@ -69,11 +71,7 @@ function MockTurnstileWidget({ onToken, resetRef }) {
         };
     }, [resetRef]);
 
-    return (
-        <div className="turnstile-widget turnstile-widget-mock">
-            <span>Mock Turnstile · auto-passed</span>
-        </div>
-    );
+    return <Typography>Mock Turnstile · auto-passed</Typography>;
 }
 
 function RealTurnstileWidget({ siteKey, onToken, resetRef }) {
@@ -127,14 +125,15 @@ function RealTurnstileWidget({ siteKey, onToken, resetRef }) {
         };
     }, [siteKey, resetRef]);
 
-    return <div ref={containerRef} className="turnstile-widget" />;
+    // Turnstile's own height, so the form doesn't jump when the widget arrives.
+    return <Box ref={containerRef} sx={{ minHeight: 65 }} />;
 }
 
 /**
- * Cloudflare Turnstile widget. Each token is single-use: call resetRef.current()
+ * Cloudflare Turnstile widget. Each token is single-use. Call resetRef.current()
  * after consuming a token to issue a fresh challenge. In mock mode (VITE_MOCK_API),
  * renders a placeholder and auto-issues fake tokens. The decision to *not* render
- * the widget at all (disabled state) lives with each page: it should gate this
+ * the widget at all (disabled state) lives with each page. It should gate this
  * component on `cfg.turnstile_enabled` from the public config and seed the token
  * state with `""` instead of mounting the widget.
  *
@@ -144,5 +143,12 @@ function RealTurnstileWidget({ siteKey, onToken, resetRef }) {
  * @param {{ current: (() => void) | null }} [props.resetRef] - Mutable ref; populated with a reset() function.
  */
 export default function TurnstileWidget(props) {
-    return isMockMode ? <MockTurnstileWidget {...props} /> : <RealTurnstileWidget {...props} />;
+    return (
+        <Box>
+            <Typography variant="body2" sx={{ color: "text.secondary", mb: 0.75 }}>
+                Human verification
+            </Typography>
+            {isMockMode ? <MockTurnstileWidget {...props} /> : <RealTurnstileWidget {...props} />}
+        </Box>
+    );
 }

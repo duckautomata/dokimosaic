@@ -78,18 +78,25 @@ describe("OptionsPanel", () => {
 
         it("is hidden without palette options", () => {
             setup();
-            expect(screen.queryByRole("group", { name: "Emotes" })).not.toBeInTheDocument();
+            expect(screen.queryByRole("group", { name: "Use emotes from" })).not.toBeInTheDocument();
             expect(screen.queryByRole("button", { name: "Doki" })).not.toBeInTheDocument();
         });
 
         it("shows the selected palette and reports changes", () => {
             const onPaletteChange = vi.fn();
             setup({ paletteOptions: PALETTE_OPTIONS, palette: "doki", onPaletteChange });
-            expect(screen.getByRole("group", { name: "Emotes" })).toBeInTheDocument();
+            expect(screen.getByRole("group", { name: "Use emotes from" })).toBeInTheDocument();
             expect(screen.getByRole("button", { name: "Doki" })).toHaveAttribute("aria-pressed", "true");
             expect(screen.getByRole("button", { name: "Both" })).toHaveAttribute("aria-pressed", "false");
             fireEvent.click(screen.getByRole("button", { name: "Mint" }));
             expect(onPaletteChange).toHaveBeenCalledWith("mint");
+        });
+
+        it("keeps the selected palette when it's clicked again", () => {
+            const onPaletteChange = vi.fn();
+            setup({ paletteOptions: PALETTE_OPTIONS, palette: "doki", onPaletteChange });
+            fireEvent.click(screen.getByRole("button", { name: "Doki" }));
+            expect(onPaletteChange).not.toHaveBeenCalled();
         });
 
         it("is disabled while processing", () => {

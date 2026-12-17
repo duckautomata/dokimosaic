@@ -1,6 +1,11 @@
-import { useCallback } from "react";
+import { useCallback, useId } from "react";
 import { useBeforeUnload, useBlocker } from "react-router-dom";
-import "./UnsavedChangesGuard.css";
+import Button from "@mui/material/Button";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogContentText from "@mui/material/DialogContentText";
+import DialogTitle from "@mui/material/DialogTitle";
 
 /**
  * Renders a confirmation modal when the user tries to navigate away (in-app or
@@ -17,6 +22,7 @@ export default function UnsavedChangesGuard({
     title = "Discard changes?",
     message = "You've made changes on this page. Leaving now will discard them.",
 }) {
+    const titleId = useId();
     const blocker = useBlocker(
         ({ currentLocation, nextLocation }) => when && currentLocation.pathname !== nextLocation.pathname,
     );
@@ -32,25 +38,23 @@ export default function UnsavedChangesGuard({
         ),
     );
 
-    if (!blocker || blocker.state !== "blocked") return null;
-
     const onStay = () => blocker.reset?.();
     const onLeave = () => blocker.proceed?.();
 
     return (
-        <div className="unsaved-modal-overlay" role="dialog" aria-modal="true" onClick={onStay}>
-            <div className="unsaved-modal glass-panel" onClick={(e) => e.stopPropagation()}>
-                <h3 className="unsaved-modal-title">{title}</h3>
-                <p className="unsaved-modal-message">{message}</p>
-                <div className="unsaved-modal-actions">
-                    <button type="button" className="secondary-btn" onClick={onStay}>
-                        Stay on page
-                    </button>
-                    <button type="button" className="primary-btn danger" onClick={onLeave}>
-                        Discard &amp; leave
-                    </button>
-                </div>
-            </div>
-        </div>
+        <Dialog open={blocker.state === "blocked"} onClose={onStay} maxWidth="xs" fullWidth aria-labelledby={titleId}>
+            <DialogTitle id={titleId}>{title}</DialogTitle>
+            <DialogContent>
+                <DialogContentText>{message}</DialogContentText>
+            </DialogContent>
+            <DialogActions>
+                <Button color="inherit" onClick={onStay} autoFocus>
+                    Stay on page
+                </Button>
+                <Button variant="contained" color="error" onClick={onLeave}>
+                    Discard &amp; leave
+                </Button>
+            </DialogActions>
+        </Dialog>
     );
 }

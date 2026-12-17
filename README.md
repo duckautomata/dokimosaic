@@ -19,12 +19,13 @@ _Development_
 
 ### Tech Used
 
-- Node 22
+- Node 26
 - Vite to run locally
+- Material UI (MUI)
 
 ### Running Locally
 
-1. Have Node 22 or later installed
+1. Have Node 26 or later installed
 2. Clone the repo locally
 3. Run `npm install` to install dependencies
 4. Run `npm run dev` and open the site it gives you. Or press `o` and enter to open the site.
@@ -91,7 +92,7 @@ Requires these repo secrets (an R2 API token with read+write on the `cms-assets`
 - `R2_ACCESS_KEY_ID`
 - `R2_SECRET_ACCESS_KEY`
 
-**Local fallback.** The same script runs anywhere Node 22 is installed; pass credentials via environment
+**Local fallback.** The same script runs anywhere Node 26 is installed; pass credentials via environment
 variables (nothing is stored on disk):
 
 ```bash

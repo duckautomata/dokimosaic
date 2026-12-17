@@ -15,16 +15,14 @@ const renderApp = () =>
     );
 
 describe("App", () => {
-    const { matchMedia, scrollTo } = window;
+    const { scrollTo } = window;
 
     beforeEach(() => {
-        // jsdom implements neither
-        window.matchMedia = vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+        // jsdom doesn't implement it
         window.scrollTo = vi.fn();
     });
 
     afterEach(() => {
-        window.matchMedia = matchMedia;
         window.scrollTo = scrollTo;
     });
 
@@ -35,14 +33,14 @@ describe("App", () => {
         expect(screen.getByRole("link", { name: "Feedback" })).toHaveAttribute("href", "/feedback");
     });
 
-    it("opens a site menu from the title that only links to all the sites", () => {
+    it("opens a site menu from the title that only links to all the sites", async () => {
         renderApp();
 
         // The title opens the site menu instead of linking home.
         fireEvent.click(screen.getByRole("button", { name: "Dokimosaic" }));
-        const menu = screen.getByRole("navigation", { name: "Sites" });
+        const menu = await screen.findByRole("menu", { name: "Site menu" });
 
-        const links = within(menu).getAllByRole("link");
+        const links = within(menu).getAllByRole("menuitem");
         expect(links).toHaveLength(1);
         expect(links[0]).toHaveAccessibleName("All my sites");
         expect(links[0]).toHaveAttribute("href", "https://www.duck-automata.com/");

@@ -1,6 +1,13 @@
 import { useState } from "react";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import ToggleButton from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
+import Typography from "@mui/material/Typography";
+import ContentCopy from "@mui/icons-material/ContentCopy";
+import FileDownload from "@mui/icons-material/FileDownload";
 import { LOG_ERROR, LOG_MSG } from "../utils/debug";
-import "./ExportBar.css";
 
 const SCALES = [1, 2, 4];
 
@@ -11,9 +18,8 @@ const SCALES = [1, 2, 4];
  * @param {Object} props
  * @param {(scale: number) => Promise<{blob: Blob, width: number, height: number}>} props.exportMosaic
  * @param {string} props.algorithmId - used in the download filename
- * @param {boolean} props.disabled
  */
-export default function ExportBar({ exportMosaic, algorithmId, disabled }) {
+export default function ExportBar({ exportMosaic, algorithmId }) {
     const [scale, setScale] = useState(1);
     const [busy, setBusy] = useState(null); // "download" | "copy" | null
     const [notice, setNotice] = useState(null); // {kind: "success"|"error", text}
@@ -74,74 +80,56 @@ export default function ExportBar({ exportMosaic, algorithmId, disabled }) {
     };
 
     return (
-        <div className="export-bar">
-            <div className="export-scale-group" role="radiogroup" aria-label="Export size">
-                <span className="export-scale-label">Export size</span>
-                {SCALES.map((s) => (
-                    <button
-                        key={s}
-                        type="button"
-                        role="radio"
-                        aria-checked={scale === s}
-                        className={`export-scale-pill ${scale === s ? "active" : ""}`.trim()}
-                        onClick={() => setScale(s)}
-                        disabled={disabled || !!busy}
-                        title={s === 1 ? "Same resolution as the target image" : `${s}x the target resolution`}
-                    >
-                        {s}x
-                    </button>
-                ))}
-            </div>
-            <div className="export-actions">
-                <button
-                    type="button"
-                    className="secondary-btn export-btn"
+        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 3, rowGap: 2 }}>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+                <Typography id="export-size-label" variant="body2">
+                    Export size
+                </Typography>
+                <ToggleButtonGroup
+                    exclusive
+                    size="small"
+                    color="primary"
+                    value={scale}
+                    disabled={!!busy}
+                    // Clicking the selected size again reports null, which would leave nothing chosen.
+                    onChange={(_event, next) => next && setScale(next)}
+                    aria-labelledby="export-size-label"
+                >
+                    {SCALES.map((s) => (
+                        <ToggleButton
+                            key={s}
+                            value={s}
+                            title={s === 1 ? "Same resolution as the target image" : `${s}x the target resolution`}
+                            sx={{ px: 2 }}
+                        >
+                            {s}x
+                        </ToggleButton>
+                    ))}
+                </ToggleButtonGroup>
+            </Box>
+            <Box sx={{ display: "flex", gap: 1.5 }}>
+                <Button
+                    variant="outlined"
                     onClick={handleCopy}
-                    disabled={disabled || !!busy}
+                    loading={busy === "copy"}
+                    loadingPosition="start"
+                    disabled={!!busy}
+                    startIcon={<ContentCopy />}
                 >
-                    {busy === "copy" ? <span className="spinner" /> : <CopyIcon />}
                     Copy
-                </button>
-                <button
-                    type="button"
-                    className="primary-btn export-btn"
+                </Button>
+                <Button
+                    variant="contained"
                     onClick={handleDownload}
-                    disabled={disabled || !!busy}
+                    loading={busy === "download"}
+                    loadingPosition="start"
+                    disabled={!!busy}
+                    startIcon={<FileDownload />}
                 >
-                    {busy === "download" ? <span className="spinner" /> : <DownloadIcon />}
                     Download PNG
-                </button>
-            </div>
-            {notice && <div className={`status-box export-notice ${notice.kind}`}>{notice.text}</div>}
-        </div>
+                </Button>
+            </Box>
+            {notice && <Alert severity={notice.kind}>{notice.text}</Alert>}
+        </Box>
     );
 }
-
-const DownloadIcon = () => (
-    <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-    >
-        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-        <path d="M7 10l5 5 5-5" />
-        <path d="M12 15V3" />
-    </svg>
-);
-
-const CopyIcon = () => (
-    <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-    >
-        <rect x="9" y="9" width="13" height="13" rx="2" />
-        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-    </svg>
-);
