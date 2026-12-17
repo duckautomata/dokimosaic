@@ -34,12 +34,21 @@ export default defineConfig(() => {
             manifest: false,
             target: "esnext",
             outDir: "dist/dokimosaic", // should be the same as base
-            rollupOptions: {
+            rolldownOptions: {
                 output: {
-                    manualChunks: (id) => {
-                        if (id.includes("node_modules")) {
-                            return "vendor";
-                        }
+                    codeSplitting: {
+                        // Libraries needed on first load. "$initial" keeps the ones only the lazy-loaded pages
+                        // and menus use out of these chunks. React is apart so updating MUI doesn't make
+                        // visitors download it again.
+                        groups: [
+                            {
+                                name: "react",
+                                test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/,
+                                tags: ["$initial"],
+                                priority: 1,
+                            },
+                            { name: "vendor", test: /node_modules/, tags: ["$initial"] },
+                        ],
                     },
                 },
             },

@@ -1,8 +1,10 @@
 import { createBrowserRouter } from "react-router-dom";
 import App from "./App.jsx";
 import Home from "./pages/Home";
-import Feedback from "./pages/Feedback";
 import RouteErrorBoundary from "./components/RouteErrorBoundary";
+import { lazyPage } from "./utils/lazyPage";
+
+const Feedback = lazyPage(() => import("./pages/Feedback"));
 
 export const router = createBrowserRouter(
     [

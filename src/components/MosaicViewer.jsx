@@ -1,10 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import IconButton from "@mui/material/IconButton";
+import ToggleButton from "@mui/material/ToggleButton";
+import Typography from "@mui/material/Typography";
+import Add from "@mui/icons-material/Add";
+import InfoOutlined from "@mui/icons-material/InfoOutlined";
+import Remove from "@mui/icons-material/Remove";
 import { tileThumbUrl } from "../mosaic/constants";
 import { hitTest } from "../mosaic/hitTest";
 import { LOG_MSG } from "../utils/debug";
 import { tileKeyId } from "../utils/tileNames";
 import { hexPath } from "../mosaic/algorithms/hex";
-import "./MosaicViewer.css";
+import { checkerboard } from "../theme";
 
 const HIGHLIGHT = "251, 191, 36"; // amber-400
 const TOOLTIP_PREF_KEY = "dokimosaic-tooltip";
@@ -19,8 +27,9 @@ const TOOLTIP_PREF_KEY = "dokimosaic-tooltip";
  * @param {ImageBitmap} props.hqBitmap - high-quality render of the mosaic
  * @param {string[]} props.tileKeys - manifest index -> CDN key
  * @param {Map<string, {name: string, artist: string}>|null} props.tileNames
+ * @param {object} props.sx - the size and shape of the mosaic's area
  */
-export default function MosaicViewer({ model, hqBitmap, tileKeys, tileNames }) {
+export default function MosaicViewer({ model, hqBitmap, tileKeys, tileNames, sx }) {
     const containerRef = useRef(null);
     const canvasRef = useRef(null);
     const viewRef = useRef({ scale: 1, x: 0, y: 0, fitScale: 1 });
@@ -213,92 +222,119 @@ export default function MosaicViewer({ model, hqBitmap, tileKeys, tileNames }) {
     const zoomPercent = Math.round((view.scale / view.fitScale) * 100);
     const tooltipInfo = tooltip ? lookupTile(tooltip.tileIdx, tileKeys, tileNames) : null;
 
+    const zoomFromCenter = (factor) => {
+        const c = containerRef.current;
+        zoomAt(c.clientWidth / 2, c.clientHeight / 2, factor);
+    };
+
     return (
-        <div className="mosaic-viewer" ref={containerRef}>
-            <canvas
-                ref={canvasRef}
-                className="mosaic-canvas"
-                onPointerDown={onPointerDown}
-                onPointerMove={onPointerMove}
-                onPointerUp={onPointerUp}
-                onPointerCancel={onPointerUp}
-                onPointerLeave={clearHover}
-            />
-            <div className="mosaic-viewer-controls">
-                <button
-                    type="button"
-                    className="mosaic-zoom-btn"
-                    aria-label="Zoom out"
-                    onClick={() => {
-                        const c = containerRef.current;
-                        zoomAt(c.clientWidth / 2, c.clientHeight / 2, 1 / 1.4);
+        <div>
+            <Box ref={containerRef} sx={[checkerboard(), { position: "relative", overflow: "hidden" }, sx]}>
+                <Box
+                    component="canvas"
+                    ref={canvasRef}
+                    onPointerDown={onPointerDown}
+                    onPointerMove={onPointerMove}
+                    onPointerUp={onPointerUp}
+                    onPointerCancel={onPointerUp}
+                    onPointerLeave={clearHover}
+                    sx={{
+                        position: "absolute",
+                        inset: 0,
+                        display: "block",
+                        width: "100%",
+                        height: "100%",
+                        cursor: "grab",
+                        touchAction: "none",
                     }}
+                />
+                {tooltipEnabled && tooltip && tooltipInfo && (
+                    <Box
+                        sx={{
+                            position: "absolute",
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 1,
+                            maxWidth: 180,
+                            boxSizing: "border-box",
+                            p: 1,
+                            borderRadius: 1,
+                            bgcolor: "background.paper",
+                            boxShadow: 3,
+                            pointerEvents: "none",
+                        }}
+                        style={{
+                            left: Math.min(tooltip.x + 16, (containerRef.current?.clientWidth || 300) - 190),
+                            top: Math.max(tooltip.y - 90, 8),
+                        }}
+                    >
+                        <Box
+                            component="img"
+                            src={tooltipInfo.src}
+                            alt=""
+                            sx={{ width: 44, height: 44, objectFit: "contain", flexShrink: 0 }}
+                        />
+                        <Box sx={{ minWidth: 0 }}>
+                            <Typography variant="body2" noWrap sx={{ fontWeight: 500 }}>
+                                {tooltipInfo.name}
+                            </Typography>
+                            {tooltipInfo.artist && (
+                                <Typography variant="caption" component="div" noWrap sx={{ color: "text.secondary" }}>
+                                    by {tooltipInfo.artist}
+                                </Typography>
+                            )}
+                        </Box>
+                    </Box>
+                )}
+            </Box>
+
+            <Box sx={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 0.5, mt: 1 }}>
+                {/* Describes a mouse, so it's left out where the mosaic is most likely touched. */}
+                <Typography
+                    variant="body2"
+                    sx={{ display: { xs: "none", sm: "block" }, flex: 1, color: "text.secondary" }}
                 >
-                    −
-                </button>
-                <span className="mosaic-zoom-readout">{zoomPercent}%</span>
-                <button
-                    type="button"
-                    className="mosaic-zoom-btn"
-                    aria-label="Zoom in"
-                    onClick={() => {
-                        const c = containerRef.current;
-                        zoomAt(c.clientWidth / 2, c.clientHeight / 2, 1.4);
-                    }}
+                    Scroll to zoom, drag to pan{tooltipEnabled ? ", hover a tile to identify it" : ""}
+                </Typography>
+                <IconButton size="small" aria-label="Zoom out" onClick={() => zoomFromCenter(1 / 1.4)}>
+                    <Remove fontSize="small" />
+                </IconButton>
+                <Typography
+                    variant="body2"
+                    sx={{ minWidth: 48, textAlign: "center", fontVariantNumeric: "tabular-nums" }}
                 >
-                    +
-                </button>
-                <button
-                    type="button"
-                    className="mosaic-zoom-btn mosaic-zoom-reset"
-                    aria-label="Reset view"
+                    {zoomPercent}%
+                </Typography>
+                <IconButton size="small" aria-label="Zoom in" onClick={() => zoomFromCenter(1.4)}>
+                    <Add fontSize="small" />
+                </IconButton>
+                <Button
+                    size="small"
+                    color="inherit"
+                    title="Fit the whole mosaic in view"
                     onClick={() => {
                         fit();
                         scheduleDraw();
                     }}
                 >
                     Fit
-                </button>
-                <button
-                    type="button"
-                    className={`mosaic-zoom-btn mosaic-tooltip-toggle ${tooltipEnabled ? "active" : ""}`.trim()}
-                    aria-pressed={tooltipEnabled}
-                    aria-label={tooltipEnabled ? "Hide tile tooltips" : "Show tile tooltips"}
+                </Button>
+                <ToggleButton
+                    value="tooltips"
+                    size="small"
+                    color="primary"
+                    selected={tooltipEnabled}
+                    aria-label="Tile tooltips"
                     title={tooltipEnabled ? "Hide tile tooltips" : "Show tile tooltips"}
                     onClick={toggleTooltip}
+                    sx={{ p: 0.5 }}
                 >
-                    <InfoIcon />
-                </button>
-            </div>
-            <div className="mosaic-viewer-hint">
-                Scroll to zoom · drag to pan{tooltipEnabled ? " · hover a tile to identify it" : ""}
-            </div>
-            {tooltipEnabled && tooltip && tooltipInfo && (
-                <div
-                    className="mosaic-tooltip glass-panel"
-                    style={{
-                        left: Math.min(tooltip.x + 16, (containerRef.current?.clientWidth || 300) - 190),
-                        top: Math.max(tooltip.y - 90, 8),
-                    }}
-                >
-                    <img src={tooltipInfo.src} alt="" />
-                    <div className="mosaic-tooltip-text">
-                        <strong>{tooltipInfo.name}</strong>
-                        {tooltipInfo.artist && <span>by {tooltipInfo.artist}</span>}
-                    </div>
-                </div>
-            )}
+                    <InfoOutlined fontSize="small" />
+                </ToggleButton>
+            </Box>
         </div>
     );
 }
-
-const InfoIcon = () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 11v5" />
-        <path d="M12 8h.01" />
-    </svg>
-);
 
 function lookupTile(tileIdx, tileKeys, tileNames) {
     const key = tileKeys?.[tileIdx];

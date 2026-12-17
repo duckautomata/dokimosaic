@@ -1,6 +1,13 @@
 import { useRef, useState } from "react";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import ButtonBase from "@mui/material/ButtonBase";
+import CircularProgress from "@mui/material/CircularProgress";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
+import TextInput from "./TextInput";
 import { loadFromBlob, loadFromUrl } from "../utils/imageLoad";
-import "./ImageInput.css";
 
 /**
  * Target-image input: drag & drop, click to upload, or a URL field.
@@ -56,38 +63,17 @@ export default function ImageInput({ onImage }) {
     };
 
     return (
-        <div className="image-input">
+        <Stack spacing={2}>
             <div
-                className={`image-dropzone ${dragging ? "dragging" : ""} ${busy ? "disabled" : ""}`.trim()}
-                role="button"
-                tabIndex={0}
-                aria-label="Upload an image"
-                onClick={() => !busy && fileRef.current?.click()}
-                onKeyDown={(e) => {
-                    if ((e.key === "Enter" || e.key === " ") && !busy) {
-                        e.preventDefault();
-                        fileRef.current?.click();
-                    }
-                }}
                 onDragOver={(e) => {
                     e.preventDefault();
                     setDragging(true);
                 }}
-                onDragLeave={() => setDragging(false)}
+                onDragLeave={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false);
+                }}
                 onDrop={onDrop}
             >
-                {busy ? (
-                    <div className="image-dropzone-empty">
-                        <span className="spinner" />
-                        <span>Loading image…</span>
-                    </div>
-                ) : (
-                    <div className="image-dropzone-empty">
-                        <UploadIcon />
-                        <strong>Drop an image here</strong>
-                        <span>or click to upload · you can also paste from the clipboard</span>
-                    </div>
-                )}
                 <input
                     ref={fileRef}
                     type="file"
@@ -98,38 +84,52 @@ export default function ImageInput({ onImage }) {
                         e.target.value = "";
                     }}
                 />
+                <ButtonBase
+                    onClick={() => fileRef.current?.click()}
+                    disabled={busy}
+                    sx={{
+                        width: "100%",
+                        minHeight: 220,
+                        p: 3,
+                        flexDirection: "column",
+                        gap: 0.5,
+                        borderRadius: 1,
+                        border: 1,
+                        borderStyle: dragging ? "solid" : "dashed",
+                        borderColor: dragging ? "primary.main" : "text.secondary",
+                        bgcolor: "background.inset",
+                        "&:hover, &.Mui-focusVisible": { borderColor: "primary.main" },
+                        "&.Mui-disabled": { opacity: 0.6 },
+                    }}
+                >
+                    {busy && <CircularProgress size={24} aria-hidden sx={{ mb: 1 }} />}
+                    <Typography component="span" sx={{ color: dragging ? "primary.main" : "text.primary" }}>
+                        {busy ? "Loading image…" : "Drop an image here or click to browse"}
+                    </Typography>
+                    {!busy && (
+                        <Typography component="span" variant="body2" sx={{ color: "text.secondary" }}>
+                            You can also paste one from the clipboard
+                        </Typography>
+                    )}
+                </ButtonBase>
             </div>
 
-            <form className="image-url-row" onSubmit={onUrlSubmit}>
-                <input
-                    className="image-url-input"
+            <Box component="form" onSubmit={onUrlSubmit} sx={{ display: "flex", gap: 1.5 }}>
+                <TextInput
+                    id="image-url"
+                    label="Image URL"
                     type="url"
-                    placeholder="…or paste an image URL"
+                    size="small"
                     value={urlValue}
                     onChange={(e) => setUrlValue(e.target.value)}
                     disabled={busy}
                 />
-                <button type="submit" className="secondary-btn image-url-btn" disabled={busy || !urlValue.trim()}>
+                <Button type="submit" variant="outlined" disabled={busy || !urlValue.trim()}>
                     Load
-                </button>
-            </form>
+                </Button>
+            </Box>
 
-            {error && <div className="status-box error">{error}</div>}
-        </div>
+            {error && <Alert severity="error">{error}</Alert>}
+        </Stack>
     );
 }
-
-const UploadIcon = () => (
-    <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-    >
-        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-        <path d="M17 8l-5-5-5 5" />
-        <path d="M12 3v12" />
-    </svg>
-);

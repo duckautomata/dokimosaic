@@ -1,6 +1,8 @@
-import { isRouteErrorResponse, Link, useRouteError } from "react-router-dom";
+import { Link, useRouteError, isRouteErrorResponse } from "react-router-dom";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
 import { LOG_ERROR } from "../utils/debug";
-import "../pages/Feedback.css";
+import Page, { ErrorDetail } from "./Page";
 
 /**
  * Catches errors thrown anywhere below it in the route tree (render errors,
@@ -25,17 +27,13 @@ export default function RouteErrorBoundary() {
     const showStack = import.meta.env.DEV && error instanceof Error && error.stack;
 
     return (
-        <div className="feedback-page">
-            <div className="feedback-card glass-panel">
-                <h1 className="feedback-title">{title}</h1>
-                <p className="feedback-subtitle">{detail}</p>
-                {showStack && <pre className="route-error-stack">{error.stack}</pre>}
-                <div className="feedback-actions">
-                    <Link to="/" className="primary-btn" style={{ textDecoration: "none" }}>
-                        Back to Home
-                    </Link>
-                </div>
-            </div>
-        </div>
+        <Box sx={{ px: 2, py: { xs: 4, sm: 8 } }}>
+            <Page title={title} description={detail}>
+                {showStack && <ErrorDetail>{error.stack}</ErrorDetail>}
+                <Button component={Link} to="/" variant="contained">
+                    Back to Home
+                </Button>
+            </Page>
+        </Box>
     );
 }
